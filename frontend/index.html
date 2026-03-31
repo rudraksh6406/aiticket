@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Razorpay | AI-Driven Ticket Management Platform</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root { --bank-theme: #1e40af; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+
+        /* Transitions */
+        .slide-in { animation: slideIn 0.25s ease-out; }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        .fade-in { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Team colours */
+        .team-tech_team      { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+        .team-risk_team      { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+        .team-banking_ops    { background: #ede9fe; color: #6d28d9; border-color: #ddd6fe; }
+        .team-alliance_team  { background: #d1fae5; color: #065f46; border-color: #a7f3d0; }
+        .team-payments_team  { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+
+        .priority-urgent { border-left-color: #ef4444 !important; }
+        .priority-high   { border-left-color: #f97316 !important; }
+        .priority-medium { border-left-color: #3b82f6 !important; }
+        .priority-low    { border-left-color: #9ca3af !important; }
+
+        .status-open        { background: #fef9c3; color: #854d0e; }
+        .status-in_progress { background: #dbeafe; color: #1e40af; }
+        .status-resolved    { background: #dcfce7; color: #166534; }
+        .status-closed      { background: #f3f4f6; color: #6b7280; }
+
+        .sla-breached { background: #fef2f2; border-color: #fecaca; }
+        .sla-ok       { background: #f0fdf4; border-color: #bbf7d0; }
+
+        /* Active nav */
+        .nav-active { background: rgba(255,255,255,0.15); font-weight: 700; }
+
+        /* Mobile drawer */
+        .drawer-overlay { display: none; }
+        .drawer-overlay.open { display: block; }
+
+        /* Confidence bar */
+        .confidence-bar { transition: width 0.6s ease; }
+
+        @media (max-width: 768px) {
+            .desktop-only { display: none !important; }
+            .mobile-show  { display: block !important; }
+        }
+        @media (min-width: 769px) {
+            .mobile-show { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 flex h-screen overflow-hidden font-sans text-gray-900">
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<aside id="sidebar" class="w-64 bg-[#1e40af] text-white flex flex-col shrink-0 desktop-only">
+    <!-- Logo -->
+    <div class="p-6 border-b border-white/10">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-xl">🎫</div>
+            <div>
+                <h1 class="font-black text-sm tracking-tight">FD Analytics</h1>
+                <p class="text-[9px] opacity-40 uppercase tracking-widest">Banking Programs</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bank Selector -->
+    <div class="px-4 py-3 border-b border-white/10">
+        <label class="text-[9px] font-bold opacity-40 uppercase">Bank View</label>
+        <select id="bank-select" onchange="switchBank(this.value)"
+                class="mt-1 w-full bg-black/20 border border-white/10 rounded-lg px-3 py-2 text-sm outline-none">
+            <option value="">All Banks</option>
+            <option value="HDFC">HDFC Bank</option>
+            <option value="AXIS">Axis Bank</option>
+            <option value="ICICI">ICICI Bank</option>
+        </select>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="flex-1 p-3 space-y-1">
+        <button onclick="showPage('dashboard')" id="nav-dashboard"
+                class="w-full text-left px-4 py-2.5 rounded-lg text-sm flex items-center gap-3 hover:bg-white/10 transition nav-active">
+            <span>📊</span> Dashboard
+        </button>
+        <button onclick="showPage('analytics')" id="nav-analytics"
+                class="w-full text-left px-4 py-2.5 rounded-lg text-sm flex items-center gap-3 hover:bg-white/10 transition">
+            <span>📈</span> Analytics
+        </button>
+        <button onclick="showPage('classifier')" id="nav-classifier"
+                class="w-full text-left px-4 py-2.5 rounded-lg text-sm flex items-center gap-3 hover:bg-white/10 transition">
+            <span>🤖</span> AI Classifier
+        </button>
+    </nav>
+
+    <!-- User Info -->
+    <div class="p-4 border-t border-white/10">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center text-xs font-bold" id="user-avatar">NS</div>
+            <div class="flex-1 min-w-0">
+                <p class="text-xs font-semibold truncate" id="user-name">Neha Singhal</p>
+                <p class="text-[10px] opacity-50 truncate" id="user-role">Alliance Manager</p>
+            </div>
+        </div>
+    </div>
+</aside>
+
+<!-- ═══════════════ MAIN ═══════════════ -->
+<div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+
+    <!-- Mobile Header -->
+    <header class="mobile-show bg-[#1e40af] text-white px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+            <button onclick="toggleMobileMenu()" class="text-xl">☰</button>
+            <span class="font-bold text-sm">FD Analytics</span>
+        </div>
+        <select id="bank-select-mobile" onchange="switchBank(this.value)"
+                class="bg-white/20 border-0 rounded-lg px-2 py-1 text-xs outline-none">
+            <option value="">All Banks</option>
+            <option value="HDFC">HDFC</option>
+            <option value="AXIS">Axis</option>
+            <option value="ICICI">ICICI</option>
+        </select>
+    </header>
+
+    <!-- Mobile Nav Drawer -->
+    <div id="mobile-drawer" class="drawer-overlay fixed inset-0 bg-black/50 z-40" onclick="toggleMobileMenu()">
+        <div class="w-64 h-full bg-[#1e40af] text-white p-4 space-y-2" onclick="event.stopPropagation()">
+            <button onclick="showPage('dashboard');toggleMobileMenu()" class="w-full text-left px-4 py-3 rounded-lg text-sm hover:bg-white/10">📊 Dashboard</button>
+            <button onclick="showPage('analytics');toggleMobileMenu()" class="w-full text-left px-4 py-3 rounded-lg text-sm hover:bg-white/10">📈 Analytics</button>
+            <button onclick="showPage('classifier');toggleMobileMenu()" class="w-full text-left px-4 py-3 rounded-lg text-sm hover:bg-white/10">🤖 AI Classifier</button>
+        </div>
+    </div>
+
+    <!-- ═══════════════ DASHBOARD PAGE ═══════════════ -->
+    <div id="page-dashboard" class="flex-1 flex flex-col overflow-hidden">
+        <!-- Header Bar -->
+        <header class="px-4 md:px-8 py-4 bg-white border-b border-gray-100 shrink-0">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-xl font-black tracking-tight">Support Tickets</h2>
+                    <p class="text-xs text-gray-400" id="bank-subtitle">All Banks &middot; Real-time view</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <input type="text" id="search-input" onkeyup="filterTickets()"
+                           placeholder="Search tickets, merchants..."
+                           class="border border-gray-200 rounded-xl px-3 py-2 w-48 md:w-64 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                    <select id="status-filter" onchange="filterTickets()"
+                            class="border border-gray-200 rounded-xl px-3 py-2 text-sm outline-none bg-white">
+                        <option value="">All Statuses</option>
+                        <option value="open">Open</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="resolved">Resolved</option>
+                    </select>
+                    <select id="team-filter" onchange="filterTickets()"
+                            class="border border-gray-200 rounded-xl px-3 py-2 text-sm outline-none bg-white">
+                        <option value="">All Teams</option>
+                        <option value="tech_team">Tech Team</option>
+                        <option value="risk_team">Risk Team</option>
+                        <option value="banking_ops">Banking Ops</option>
+                        <option value="alliance_team">Alliance Team</option>
+                        <option value="payments_team">Payments Team</option>
+                    </select>
+                    <button onclick="exportCSV()" class="bg-gray-100 px-3 py-2 rounded-xl text-sm font-semibold hover:bg-gray-200 transition desktop-only" title="Export CSV">
+                        ⬇ Export
+                    </button>
+                    <button onclick="loadTickets()" class="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-blue-700 transition">
+                        ↻ Refresh
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Metric Cards -->
+        <div id="metrics-bar" class="px-4 md:px-8 py-3 bg-white border-b border-gray-100 shrink-0">
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                <div class="bg-gray-50 rounded-xl p-3 border border-gray-100">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Total</p>
+                    <p class="text-2xl font-black" id="metric-total">-</p>
+                </div>
+                <div class="bg-orange-50 rounded-xl p-3 border border-orange-100">
+                    <p class="text-[10px] text-orange-500 uppercase font-bold">Open</p>
+                    <p class="text-2xl font-black text-orange-600" id="metric-open">-</p>
+                </div>
+                <div class="bg-blue-50 rounded-xl p-3 border border-blue-100">
+                    <p class="text-[10px] text-blue-500 uppercase font-bold">In Progress</p>
+                    <p class="text-2xl font-black text-blue-600" id="metric-progress">-</p>
+                </div>
+                <div class="bg-red-50 rounded-xl p-3 border border-red-100">
+                    <p class="text-[10px] text-red-500 uppercase font-bold">SLA Breached</p>
+                    <p class="text-2xl font-black text-red-600" id="metric-breached">-</p>
+                </div>
+                <div class="bg-green-50 rounded-xl p-3 border border-green-100">
+                    <p class="text-[10px] text-green-500 uppercase font-bold">Resolved</p>
+                    <p class="text-2xl font-black text-green-600" id="metric-resolved">-</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ticket List -->
+        <main id="ticket-container" class="p-4 md:p-6 space-y-2 overflow-y-auto flex-1">
+            <div class="text-center py-16 text-gray-400 text-sm">Loading tickets...</div>
+        </main>
+    </div>
+
+    <!-- ═══════════════ ANALYTICS PAGE ═══════════════ -->
+    <div id="page-analytics" class="flex-1 flex flex-col overflow-hidden hidden">
+        <header class="px-4 md:px-8 py-4 bg-white border-b border-gray-100 shrink-0">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-black">Analytics Dashboard</h2>
+                    <p class="text-xs text-gray-400" id="analytics-subtitle">Aggregated metrics &middot; Updated hourly</p>
+                </div>
+                <div class="flex gap-2">
+                    <select id="analytics-range" onchange="loadAnalytics()"
+                            class="border border-gray-200 rounded-xl px-3 py-2 text-sm outline-none bg-white">
+                        <option value="last_7_days">Last 7 Days</option>
+                        <option value="last_30_days" selected>Last 30 Days</option>
+                        <option value="last_90_days">Last 90 Days</option>
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <div class="p-4 md:p-8 overflow-y-auto flex-1 space-y-6">
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-2 md:grid-cols-5 gap-4" id="analytics-summary">
+                <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Total Tickets</p>
+                    <p class="text-3xl font-black mt-1" id="a-total">-</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Resolved</p>
+                    <p class="text-3xl font-black mt-1 text-green-600" id="a-resolved">-</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Resolution Rate</p>
+                    <p class="text-3xl font-black mt-1" id="a-rate">-</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Avg Resolution</p>
+                    <p class="text-3xl font-black mt-1" id="a-avg-time">-</p>
+                    <p class="text-[10px] text-gray-400">hours</p>
+                </div>
+                <div class="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">SLA Compliance</p>
+                    <p class="text-3xl font-black mt-1" id="a-sla">-</p>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+                    <h3 class="text-sm font-bold text-gray-700 mb-4">Ticket Volume Trend</h3>
+                    <canvas id="chart-trend" height="200"></canvas>
+                </div>
+                <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+                    <h3 class="text-sm font-bold text-gray-700 mb-4">Tickets by Issue Type</h3>
+                    <canvas id="chart-issues" height="200"></canvas>
+                </div>
+            </div>
+
+            <!-- Tables Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+                    <h3 class="text-sm font-bold text-gray-700 mb-4">By Owner Team</h3>
+                    <div id="analytics-owners" class="space-y-2"></div>
+                </div>
+                <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+                    <h3 class="text-sm font-bold text-gray-700 mb-4">Top Merchants</h3>
+                    <div id="analytics-merchants" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════ AI CLASSIFIER PAGE ═══════════════ -->
+    <div id="page-classifier" class="flex-1 flex flex-col overflow-hidden hidden">
+        <header class="px-4 md:px-8 py-4 bg-white border-b border-gray-100 shrink-0">
+            <h2 class="text-xl font-black">AI Ticket Classifier</h2>
+            <p class="text-xs text-gray-400">Test the AI routing engine with any ticket subject</p>
+        </header>
+        <div class="p-4 md:p-8 overflow-y-auto flex-1">
+            <div class="max-w-2xl mx-auto space-y-6">
+                <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+                    <label class="text-sm font-bold text-gray-700">Enter a ticket subject:</label>
+                    <textarea id="classify-input"
+                              placeholder="e.g., Payment of Rs 50,000 not credited to merchant account"
+                              class="mt-2 w-full border border-gray-200 rounded-xl p-4 text-sm resize-none h-24 outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    <button onclick="testClassify()"
+                            class="mt-3 bg-blue-600 text-white px-6 py-2.5 rounded-xl text-sm font-bold hover:bg-blue-700 transition">
+                        Classify Ticket
+                    </button>
+                </div>
+                <div id="classify-result" class="hidden fade-in">
+                    <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-4">
+                        <p class="text-[10px] text-gray-400 uppercase font-bold">AI Routing Decision</p>
+                        <div class="flex items-center gap-4">
+                            <span id="res-emoji" class="text-4xl"></span>
+                            <div>
+                                <p id="res-team" class="text-xl font-black"></p>
+                                <p id="res-issue" class="text-sm text-gray-500"></p>
+                            </div>
+                        </div>
+                        <p id="res-reason" class="text-sm text-gray-500 italic bg-gray-50 p-3 rounded-lg"></p>
+                        <div>
+                            <div class="flex justify-between text-xs text-gray-400 mb-1">
+                                <span>Confidence</span>
+                                <span id="res-pct"></span>
+                            </div>
+                            <div class="h-2.5 bg-gray-100 rounded-full overflow-hidden">
+                                <div id="res-bar" class="confidence-bar h-full rounded-full bg-green-500" style="width:0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- Team Reference -->
+                <div class="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold mb-3">Team Reference</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2" id="team-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════ TICKET DETAIL PANEL ═══════════════ -->
+<div id="detail-overlay" class="fixed inset-0 bg-black/30 z-40 hidden" onclick="closeDetails()"></div>
+<div id="detail-panel" class="fixed top-0 right-0 w-full md:w-[480px] h-full bg-white shadow-2xl z-50 border-l border-gray-100 overflow-y-auto hidden">
+    <div class="p-6 md:p-8">
+        <div class="flex items-center justify-between mb-6">
+            <span class="text-[10px] text-gray-400 uppercase font-bold tracking-widest" id="detail-ticket-id"></span>
+            <button onclick="closeDetails()" class="text-gray-400 hover:text-black text-lg font-bold">✕</button>
+        </div>
+        <div id="detail-content"></div>
+    </div>
+</div>
+
+<!-- ═══════════════ EXPORT TOAST ═══════════════ -->
+<div id="toast" class="fixed bottom-6 right-6 bg-green-600 text-white px-5 py-3 rounded-xl shadow-lg text-sm font-semibold hidden z-50 fade-in"></div>
+
+<!-- ═══════════════ SCRIPT ═══════════════ -->
+<script>
+const API = window.location.origin;
+let allTickets = [];
+let currentPage = 'dashboard';
+let currentBank = '';
+let authToken = '';
+let chartTrend = null;
+let chartIssues = null;
+
+const TEAMS = {
+    tech_team:      { name: 'Tech Team',      emoji: '⚙️',  cls: 'team-tech_team' },
+    risk_team:      { name: 'Risk Team',       emoji: '🛡️', cls: 'team-risk_team' },
+    banking_ops:    { name: 'Banking Ops',     emoji: '🏦',  cls: 'team-banking_ops' },
+    alliance_team:  { name: 'Alliance Team',   emoji: '🤝',  cls: 'team-alliance_team' },
+    payments_team:  { name: 'Payments Team',   emoji: '💳',  cls: 'team-payments_team' },
+};
+
+// ── Helpers ──
+function teamBadge(key) {
+    const t = TEAMS[key] || { name: key || 'Unassigned', emoji: '❓', cls: '' };
+    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-xs font-bold ${t.cls}">${t.emoji} ${t.name}</span>`;
+}
+function statusBadge(s) {
+    const key = s.toLowerCase().replace(/\s+/g, '_');
+    return `<span class="text-xs px-2 py-0.5 rounded-md font-semibold status-${key}">${s.replace(/_/g, ' ')}</span>`;
+}
+function priorityClass(p) { return 'priority-' + (p || 'medium').toLowerCase(); }
+function confidenceBar(score) {
+    const pct = Math.round(score * 100);
+    const col = pct >= 80 ? 'bg-green-500' : pct >= 60 ? 'bg-yellow-400' : 'bg-gray-400';
+    return `<div class="flex items-center gap-2 mt-1">
+        <div class="flex-1 h-1 bg-gray-100 rounded-full overflow-hidden">
+            <div class="${col} confidence-bar h-full rounded-full" style="width:${pct}%"></div>
+        </div>
+        <span class="text-[10px] text-gray-400 w-8 text-right">${pct}%</span>
+    </div>`;
+}
+function timeAgo(dateStr) {
+    const d = new Date(dateStr);
+    const diff = (Date.now() - d) / 1000;
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+    if (diff < 86400) return Math.floor(diff/3600) + 'h ago';
+    return Math.floor(diff/86400) + 'd ago';
+}
+function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    setTimeout(() => el.classList.add('hidden'), 3000);
+}
+
+// ── API calls ──
+async function apiFetch(path, opts = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const resp = await fetch(API + path, { ...opts, headers });
+    return resp.json();
+}
+
+// ── Page Navigation ──
+function showPage(page) {
+    currentPage = page;
+    ['dashboard', 'analytics', 'classifier'].forEach(p => {
+        document.getElementById('page-' + p).classList.toggle('hidden', p !== page);
+        const nav = document.getElementById('nav-' + p);
+        if (nav) nav.classList.toggle('nav-active', p === page);
+    });
+    if (page === 'analytics') loadAnalytics();
+    if (page === 'classifier') renderTeamList();
+}
+
+function toggleMobileMenu() {
+    document.getElementById('mobile-drawer').classList.toggle('open');
+}
+
+// ── Bank Switching ──
+function switchBank(bankID) {
+    currentBank = bankID;
+    document.getElementById('bank-select').value = bankID;
+    document.getElementById('bank-select-mobile').value = bankID;
+    const label = bankID ? bankID + ' Bank' : 'All Banks';
+    document.getElementById('bank-subtitle').textContent = label + ' · Real-time view';
+    loadTickets();
+    if (currentPage === 'analytics') loadAnalytics();
+}
+
+// ── Load Tickets ──
+async function loadTickets() {
+    const container = document.getElementById('ticket-container');
+    container.innerHTML = '<div class="text-center py-16 text-gray-400 text-sm">Loading tickets...</div>';
+    try {
+        let url = '/api/v1/tickets?limit=50';
+        if (currentBank) url += '&bank_id=' + currentBank;
+        const data = await apiFetch(url);
+        allTickets = data.tickets || [];
+        updateMetrics(allTickets);
+        renderTickets(allTickets);
+    } catch (e) {
+        // Fallback to legacy endpoint
+        try {
+            const resp = await fetch(API + '/tickets');
+            allTickets = await resp.json() || [];
+            updateMetrics(allTickets);
+            renderTickets(allTickets);
+        } catch (e2) {
+            container.innerHTML = `<div class="p-6 bg-red-50 border border-red-100 rounded-2xl text-red-500 text-sm">
+                <strong>Cannot connect to backend.</strong><br>Start: <code class="bg-red-100 px-1 rounded">cd backend && go run .</code></div>`;
+        }
+    }
+}
+
+// ── Render Tickets ──
+function renderTickets(tickets) {
+    const container = document.getElementById('ticket-container');
+    container.innerHTML = '';
+    if (!tickets || tickets.length === 0) {
+        container.innerHTML = '<p class="text-center text-gray-400 py-20 text-sm">No tickets found.</p>';
+        return;
+    }
+    tickets.forEach(t => {
+        const card = document.createElement('div');
+        const slaClass = t.sla?.is_breached ? 'sla-breached' : '';
+        card.className = `p-4 bg-white border border-gray-100 border-l-4 rounded-xl shadow-sm hover:shadow-md cursor-pointer transition-all ${priorityClass(t.priority)} ${slaClass}`;
+        card.innerHTML = `
+            <div class="flex justify-between items-start gap-3">
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-[10px] text-gray-400 font-mono">${t.freshdesk_id || t.id}</span>
+                        <span class="text-[10px] text-gray-300">·</span>
+                        <span class="text-[10px] text-gray-400">${t.merchant_name || ''}</span>
+                        ${t.bank_id ? `<span class="text-[10px] bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded font-bold">${t.bank_id}</span>` : ''}
+                    </div>
+                    <h3 class="font-bold text-sm leading-snug">${t.subject}</h3>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                        ${teamBadge(t.owner || t.assigned_team)}
+                        ${statusBadge(t.status)}
+                        <span class="text-[10px] text-gray-400">${t.priority} priority</span>
+                        ${t.sla?.is_breached ? '<span class="text-[10px] bg-red-100 text-red-600 px-1.5 py-0.5 rounded font-bold">SLA BREACHED</span>' : ''}
+                        ${t.sla && !t.sla.is_breached && t.sla.time_remaining_hours < 4 ? `<span class="text-[10px] bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded font-bold">${t.sla.time_remaining_hours}h left</span>` : ''}
+                    </div>
+                    ${t.ai_confidence ? confidenceBar(t.ai_confidence) : ''}
+                </div>
+                <div class="shrink-0 text-right">
+                    <p class="text-[10px] text-gray-300">${timeAgo(t.created_at)}</p>
+                    ${t.assigned_to ? `<p class="text-[10px] text-gray-400 mt-1">${t.assigned_to}</p>` : ''}
+                </div>
+            </div>`;
+        card.onclick = () => openDetails(t);
+        container.appendChild(card);
+    });
+}
+
+// ── Metrics ──
+function updateMetrics(tickets) {
+    document.getElementById('metric-total').textContent = tickets.length;
+    document.getElementById('metric-open').textContent = tickets.filter(t => t.status === 'open').length;
+    document.getElementById('metric-progress').textContent = tickets.filter(t => t.status === 'in_progress').length;
+    document.getElementById('metric-breached').textContent = tickets.filter(t => t.sla?.is_breached).length;
+    document.getElementById('metric-resolved').textContent = tickets.filter(t => t.status === 'resolved').length;
+}
+
+// ── Filter ──
+function filterTickets() {
+    const query  = document.getElementById('search-input').value.toLowerCase();
+    const status = document.getElementById('status-filter').value;
+    const team   = document.getElementById('team-filter').value;
+    const filtered = allTickets.filter(t => {
+        const matchQ = !query  || t.subject.toLowerCase().includes(query) || (t.merchant_name||'').toLowerCase().includes(query) || (t.freshdesk_id||'').toLowerCase().includes(query);
+        const matchS = !status || t.status === status;
+        const matchT = !team   || t.owner === team || t.assigned_team === team;
+        return matchQ && matchS && matchT;
+    });
+    renderTickets(filtered);
+}
+
+// ── Ticket Detail ──
+async function openDetails(t) {
+    document.getElementById('detail-overlay').classList.remove('hidden');
+    const panel = document.getElementById('detail-panel');
+    panel.classList.remove('hidden');
+    panel.classList.add('slide-in');
+    document.getElementById('detail-ticket-id').textContent = t.freshdesk_id || t.id;
+
+    // Try to fetch full detail
+    let detail = t;
+    let comments = [];
+    try {
+        const full = await apiFetch('/api/v1/tickets/' + (t.freshdesk_id || t.id));
+        if (full && !full.error) {
+            detail = full;
+            comments = full.comments || [];
+        }
+    } catch(e) {}
+
+    const info = TEAMS[detail.owner] || TEAMS[detail.assigned_team] || { name: detail.owner || 'Unassigned', emoji: '❓' };
+    const pct = detail.ai_confidence ? Math.round(detail.ai_confidence * 100) : null;
+
+    let commentsHTML = '';
+    if (comments.length > 0) {
+        commentsHTML = `<div class="mt-6">
+            <p class="text-[10px] text-gray-400 uppercase font-bold mb-3">Communication Trail</p>
+            <div class="space-y-3">
+                ${comments.map(c => `
+                    <div class="p-3 rounded-xl border ${c.sender_type === 'razorpay' ? 'bg-blue-50 border-blue-100' : c.sender_type === 'bank' ? 'bg-purple-50 border-purple-100' : 'bg-gray-50 border-gray-100'}">
+                        <div class="flex justify-between items-start mb-1">
+                            <span class="text-xs font-bold">${c.sender}</span>
+                            <span class="text-[10px] text-gray-400">${timeAgo(c.created_at)}</span>
+                        </div>
+                        <p class="text-sm text-gray-700">${c.content}</p>
+                    </div>
+                `).join('')}
+            </div>
+        </div>`;
+    }
+
+    document.getElementById('detail-content').innerHTML = `
+        <div class="space-y-5">
+            <div>
+                <div class="flex items-center gap-2 mb-2">
+                    ${statusBadge(detail.status)}
+                    <span class="text-xs text-gray-400">${detail.priority} Priority</span>
+                </div>
+                <h2 class="text-lg font-black leading-snug">${detail.subject}</h2>
+                ${detail.description ? `<p class="text-sm text-gray-500 mt-2">${detail.description}</p>` : ''}
+            </div>
+
+            <!-- SLA -->
+            ${detail.sla ? `
+            <div class="p-3 rounded-xl border ${detail.sla.is_breached ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'}">
+                <p class="text-[10px] uppercase font-bold ${detail.sla.is_breached ? 'text-red-500' : 'text-green-500'}">SLA Status</p>
+                <p class="text-sm font-bold mt-1">${detail.sla.is_breached ? 'BREACHED' : detail.sla.time_remaining_hours + ' hours remaining'}</p>
+                <p class="text-[10px] text-gray-400">Due: ${new Date(detail.sla.due_at).toLocaleString()}</p>
+            </div>` : ''}
+
+            <!-- AI Routing -->
+            <div class="p-4 bg-gray-50 rounded-xl border border-gray-100">
+                <p class="text-[10px] text-gray-400 uppercase font-bold mb-2">AI Routing Decision</p>
+                <div class="flex items-center gap-3">
+                    <span class="text-2xl">${info.emoji}</span>
+                    <div>
+                        <p class="font-black">${info.name}</p>
+                        <p class="text-xs text-gray-400">${(detail.issue_type || '').replace(/_/g, ' ')}</p>
+                    </div>
+                </div>
+                ${pct !== null ? `
+                <div class="mt-3">
+                    <div class="flex justify-between text-xs text-gray-400 mb-1"><span>Confidence</span><span>${pct}%</span></div>
+                    <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div class="${pct>=80?'bg-green-500':pct>=60?'bg-yellow-400':'bg-gray-400'} confidence-bar h-full rounded-full" style="width:${pct}%"></div>
+                    </div>
+                </div>` : ''}
+                ${detail.ai_reason ? `<p class="text-xs text-gray-500 italic mt-2">"${detail.ai_reason}"</p>` : ''}
+            </div>
+
+            <!-- Metadata -->
+            <div class="grid grid-cols-2 gap-2">
+                <div class="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Merchant</p>
+                    <p class="text-sm font-semibold">${detail.merchant_name || '-'}</p>
+                </div>
+                <div class="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Bank</p>
+                    <p class="text-sm font-semibold">${detail.bank_id || '-'}</p>
+                </div>
+                <div class="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Assigned To</p>
+                    <p class="text-sm font-semibold">${detail.assigned_to || 'Unassigned'}</p>
+                </div>
+                <div class="p-3 bg-gray-50 rounded-lg border border-gray-100">
+                    <p class="text-[10px] text-gray-400 uppercase font-bold">Created</p>
+                    <p class="text-sm font-semibold">${new Date(detail.created_at).toLocaleDateString()}</p>
+                </div>
+            </div>
+
+            ${commentsHTML}
+        </div>`;
+}
+
+function closeDetails() {
+    document.getElementById('detail-overlay').classList.add('hidden');
+    document.getElementById('detail-panel').classList.add('hidden');
+}
+
+// ── Analytics ──
+async function loadAnalytics() {
+    try {
+        let url = '/api/v1/analytics?date_range=' + document.getElementById('analytics-range').value;
+        if (currentBank) url += '&bank_id=' + currentBank;
+        const data = await apiFetch(url);
+
+        // Summary
+        document.getElementById('a-total').textContent = data.summary?.total_tickets || 0;
+        document.getElementById('a-resolved').textContent = data.summary?.resolved_tickets || 0;
+        document.getElementById('a-rate').textContent = Math.round((data.summary?.resolution_rate || 0) * 100) + '%';
+        document.getElementById('a-avg-time').textContent = (data.summary?.avg_resolution_time_hours || 0).toFixed(1);
+        document.getElementById('a-sla').textContent = Math.round((data.summary?.sla_compliance_rate || 0) * 100) + '%';
+        document.getElementById('analytics-subtitle').textContent = (currentBank || 'All Banks') + ' · Last updated: ' + (data.last_updated ? new Date(data.last_updated).toLocaleTimeString() : 'N/A');
+
+        // Trend chart
+        if (data.trend?.daily_volume) {
+            renderTrendChart(data.trend.daily_volume);
+        }
+
+        // Issue type chart
+        if (data.by_issue_type) {
+            renderIssueChart(data.by_issue_type);
+        }
+
+        // Owner table
+        const ownersEl = document.getElementById('analytics-owners');
+        ownersEl.innerHTML = (data.by_owner_team || []).map(o => `
+            <div class="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                <span class="text-sm font-semibold">${TEAMS[o.owner]?.emoji || '❓'} ${TEAMS[o.owner]?.name || o.owner}</span>
+                <div class="text-right">
+                    <span class="text-sm font-bold">${o.count}</span>
+                    <span class="text-[10px] text-gray-400 ml-1">${o.avg_resolution_time_hours?.toFixed(1) || '-'}h avg</span>
+                </div>
+            </div>
+        `).join('');
+
+        // Top merchants
+        const merchantsEl = document.getElementById('analytics-merchants');
+        merchantsEl.innerHTML = (data.top_merchants || []).map(m => `
+            <div class="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                <span class="text-sm font-semibold">${m.merchant_name}</span>
+                <div class="text-right">
+                    <span class="text-sm font-bold">${m.ticket_count}</span>
+                    <span class="text-[10px] text-gray-400 ml-1">${m.avg_resolution_time_hours?.toFixed(1) || '-'}h avg</span>
+                </div>
+            </div>
+        `).join('');
+
+    } catch (e) {
+        console.error('Analytics load failed:', e);
+    }
+}
+
+function renderTrendChart(data) {
+    const ctx = document.getElementById('chart-trend').getContext('2d');
+    if (chartTrend) chartTrend.destroy();
+    chartTrend = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: data.map(d => d.date),
+            datasets: [
+                { label: 'Created', data: data.map(d => d.created), borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.1)', fill: true, tension: 0.3 },
+                { label: 'Resolved', data: data.map(d => d.resolved), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.3 },
+            ]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true } } }
+    });
+}
+
+function renderIssueChart(data) {
+    const ctx = document.getElementById('chart-issues').getContext('2d');
+    if (chartIssues) chartIssues.destroy();
+    const colors = ['#3b82f6', '#ef4444', '#8b5cf6', '#10b981', '#f59e0b', '#6b7280'];
+    chartIssues = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: data.map(d => d.issue_type.replace(/_/g, ' ')),
+            datasets: [{ data: data.map(d => d.count), backgroundColor: colors.slice(0, data.length) }]
+        },
+        options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+    });
+}
+
+// ── AI Classifier ──
+async function testClassify() {
+    const subject = document.getElementById('classify-input').value.trim();
+    if (!subject) return;
+    const resultEl = document.getElementById('classify-result');
+    resultEl.classList.remove('hidden');
+    try {
+        const resp = await fetch(API + '/classify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ subject })
+        });
+        const data = await resp.json();
+        const pct = Math.round(data.confidence * 100);
+        document.getElementById('res-emoji').textContent = data.emoji || '🤖';
+        document.getElementById('res-team').textContent = data.display_name || data.team;
+        document.getElementById('res-issue').textContent = (data.issue_type || '').replace(/_/g, ' ');
+        document.getElementById('res-reason').textContent = data.reason || '';
+        document.getElementById('res-pct').textContent = pct + '%';
+        const bar = document.getElementById('res-bar');
+        bar.className = `confidence-bar h-full rounded-full ${pct>=80?'bg-green-500':pct>=60?'bg-yellow-400':'bg-gray-400'}`;
+        setTimeout(() => { bar.style.width = pct + '%'; }, 50);
+    } catch (e) {
+        document.getElementById('res-team').textContent = 'Backend offline';
+    }
+}
+
+function renderTeamList() {
+    const el = document.getElementById('team-list');
+    el.innerHTML = Object.entries(TEAMS).map(([key, t]) => `
+        <div class="flex items-center gap-2 p-2 rounded-lg border ${t.cls}">
+            <span class="text-xl">${t.emoji}</span>
+            <div>
+                <p class="text-sm font-bold">${t.name}</p>
+                <p class="text-[10px] opacity-60">${key}</p>
+            </div>
+        </div>
+    `).join('');
+}
+
+// ── CSV Export ──
+async function exportCSV() {
+    try {
+        const data = await apiFetch('/api/v1/tickets/export', {
+            method: 'POST',
+            body: JSON.stringify({
+                filters: { bank_id: currentBank, status: [], date_range: 'last_30_days' },
+                format: 'csv'
+            })
+        });
+        if (data.download_url) {
+            showToast('Export ready! Downloading...');
+            window.open(API + data.download_url, '_blank');
+        } else {
+            showToast('Export ' + (data.status || 'processing') + '...');
+        }
+    } catch (e) {
+        showToast('Export failed');
+    }
+}
+
+// ── Init ──
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('classify-input')?.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); testClassify(); }
+    });
+    loadTickets();
+});
+</script>
+</body>
+</html>
